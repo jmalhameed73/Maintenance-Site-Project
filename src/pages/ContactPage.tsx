@@ -1,7 +1,8 @@
+// src/pages/ContactPage.tsx
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Send, Loader2, Phone, Mail, MapPin, Clock, MessageCircle } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { createRequest } from '@/lib/db';  // <- هذا مهم
 import { useToast } from '@/components/Toast';
 
 const equipmentTypes = [
@@ -32,22 +33,22 @@ export function ContactPage() {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase.from('maintenance_requests').insert({
-      type: 'contact',
-      name: form.name,
-      company: form.company || null,
-      phone: form.phone,
-      equipment_type: form.equipment_type || null,
-      issue_description: form.issue_description || null,
-      status: 'new',
-    });
-    setSubmitting(false);
-    if (error) {
+    try {
+      await createRequest({
+        type: 'contact',
+        name: form.name,
+        company: form.company || null,
+        phone: form.phone,
+        equipment_type: form.equipment_type || null,
+        issue_description: form.issue_description || null,
+        status: 'new',
+      });
+      notify('تم إرسال رسالتك بنجاح، سنتواصل معك قريباً', 'success');
+      setForm({ name: '', company: '', phone: '', equipment_type: '', issue_description: '' });
+    } catch (error) {
       notify('حدث خطأ، حاول مرة أخرى', 'error');
-      return;
     }
-    notify('تم إرسال رسالتك بنجاح، سنتواصل معك قريباً', 'success');
-    setForm({ name: '', company: '', phone: '', equipment_type: '', issue_description: '' });
+    setSubmitting(false);
   };
 
   return (

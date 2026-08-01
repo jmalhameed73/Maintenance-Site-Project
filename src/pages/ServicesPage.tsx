@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Loader2, Send, FileText, CheckCircle2 } from 'lucide-react';
-import { supabase, type Service } from '@/lib/supabase';
+import { getServices, createRequest } from '@/lib/db';
 import { Icon } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
 
@@ -22,26 +22,25 @@ export function ServicesPage() {
   const [form, setForm] = useState({ name: '', company: '', phone: '', email: '', equipment_type: '', issue_description: '' });
 
   useEffect(() => {
-    supabase
-      .from('services')
-      .select('*')
-      .order('sort_order')
-      .then(({ data }) => {
-        setServices((data as Service[]) ?? []);
-        setLoading(false);
-      });
-  }, []);
+  getServices()
+    .then((data) => {
+      setServices(data as Service[]);
+      setLoading(false);
+    })
+    .catch(() => setLoading(false));
+}, []);
 
   const filtered = active === 'all' ? services : services.filter((s) => s.category === active);
 
-  const handleQuote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name || !form.phone) {
-      notify('يرجى إدخال الاسم ورقم الهاتف', 'error');
-      return;
-    }
-    setSubmitting(true);
-    const { error } = await supabase.from('maintenance_requests').insert({
+const handleQuote = async (e: React.FormEvent) => {
+  e.preventDefault();
+  if (!form.name || !form.phone) {
+    notify('يرجى إدخال الاسم ورقم الهاتف', 'error');
+    return;
+  }
+  setSubmitting(true);
+  try {
+    await createRequest({
       type: 'quote',
       name: form.name,
       company: form.company || null,
@@ -51,15 +50,14 @@ export function ServicesPage() {
       issue_description: form.issue_description || null,
       status: 'new',
     });
-    setSubmitting(false);
-    if (error) {
-      notify('حدث خطأ، حاول مرة أخرى', 'error');
-      return;
-    }
     notify('تم إرسال طلب عرض السعر، سيتواصل معك فريقنا قريباً', 'success');
     setForm({ name: '', company: '', phone: '', email: '', equipment_type: '', issue_description: '' });
     setQuoteOpen(false);
-  };
+  } catch (error) {
+    notify('حدث خطأ، حاول مرة أخرى', 'error');
+  }
+  setSubmitting(false);
+};
 
   return (
     <>

@@ -10,14 +10,14 @@ export function ServicesSummary() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    getServicesLimit(4)
-      .then((data) => {
-        setServices(data as Service[]);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+useEffect(() => {
+  getServicesLimit(4)
+    .then((data) => {
+      setServices(data as Service[]);
+      setLoading(false);
+    })
+    .catch(() => setLoading(false));
+}, []);
 
   return (
     <section className="container-px mx-auto max-w-7xl py-20">
