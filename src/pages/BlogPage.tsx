@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Loader2, Calendar, User, ArrowLeft, Tag } from 'lucide-react';
-import { supabase, type BlogPost } from '@/lib/supabase';
+import { getBlogPosts } from '@/lib/db';
+import type { BlogPost } from '@/lib/types';
 
 const categories = [
   { key: 'all', label: 'الكل' },
@@ -18,14 +19,12 @@ export function BlogPage() {
   const [query, setQuery] = useState('');
 
   useEffect(() => {
-    supabase
-      .from('blog_posts')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        setPosts((data as BlogPost[]) ?? []);
+    getBlogPosts()
+      .then((data) => {
+        setPosts(data as BlogPost[]);
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
 
   const filtered = useMemo(() => {

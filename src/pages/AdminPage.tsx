@@ -5,9 +5,14 @@ import {
   Loader2, X, Send, Eye, Phone, Building2, Calendar, AlertCircle,
   CheckCircle2, Clock, Filter,
 } from 'lucide-react';
-import { supabase, type MaintenanceRequest, type BlogPost, type Service } from '@/lib/supabase';
+import { 
+  getRequests, createRequest, updateRequestStatus, deleteRequest,
+  getAllBlogPosts, createBlogPost, updateBlogPost, deleteBlogPost,
+  getServices, createService, updateService, deleteService
+} from '@/lib/db';
 import { Icon } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
+import type { MaintenanceRequest, BlogPost, Service } from '@/lib/types';
 
 type Tab = 'requests' | 'blog' | 'services';
 
@@ -48,32 +53,43 @@ export function AdminPage() {
 
   const loadAll = async () => {
     setLoading(true);
-    const [req, bl, sv] = await Promise.all([
-      supabase.from('maintenance_requests').select('*').order('created_at', { ascending: false }),
-      supabase.from('blog_posts').select('*').order('created_at', { ascending: false }),
-      supabase.from('services').select('*').order('sort_order'),
-    ]);
-    setRequests((req.data as MaintenanceRequest[]) ?? []);
-    setPosts((bl.data as BlogPost[]) ?? []);
-    setServices((sv.data as Service[]) ?? []);
+    try {
+      const [req, bl, sv] = await Promise.all([
+        getRequests(),
+        getAllBlogPosts(),
+        getServices(),
+      ]);
+      setRequests(req as MaintenanceRequest[]);
+      setPosts(bl as BlogPost[]);
+      setServices(sv as Service[]);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    }
     setLoading(false);
   };
 
   useEffect(() => { loadAll(); }, []);
 
   // ---- Requests ----
-  const updateRequestStatus = async (id: string, status: string) => {
-    const { error } = await supabase.from('maintenance_requests').update({ status }).eq('id', id);
-    if (error) { notify('فشل تحديث الحالة', 'error'); return; }
-    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: status as MaintenanceRequest['status'] } : r)));
-    notify('تم تحديث حالة الطلب', 'success');
+  const updateRequestStatusHandler = async (id: string, status: string) => {
+    try {
+      await updateRequestStatus(id, status);
+      setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: status as MaintenanceRequest['status'] } : r)));
+      notify('تم تحديث حالة الطلب', 'success');
+    } catch (error) {
+      notify('فشل تحديث الحالة', 'error');
+    }
   };
-  const deleteRequest = async (id: string) => {
+  
+  const deleteRequestHandler = async (id: string) => {
     if (!confirm('حذف هذا الطلب؟')) return;
-    const { error } = await supabase.from('maintenance_requests').delete().eq('id', id);
-    if (error) { notify('فشل الحذف', 'error'); return; }
-    setRequests((prev) => prev.filter((r) => r.id !== id));
-    notify('تم حذف الطلب', 'success');
+    try {
+      await deleteRequest(id);
+      setRequests((prev) => prev.filter((r) => r.id !== id));
+      notify('تم حذف الطلب', 'success');
+    } catch (error) {
+      notify('فشل الحذف', 'error');
+    }
   };
 
   // ---- Blog ----
@@ -84,26 +100,33 @@ export function AdminPage() {
   const openBlogEdit = (p: BlogPost) => { setBlogModal(p); setBlogOpen(true); };
 
   const saveBlog = async (data: Partial<BlogPost>) => {
-    if (blogModal) {
-      const { error } = await supabase.from('blog_posts').update(data).eq('id', blogModal.id);
-      if (error) { notify('فشل التحديث', 'error'); return; }
-      setPosts((prev) => prev.map((p) => (p.id === blogModal.id ? { ...p, ...data } as BlogPost : p)));
-      notify('تم تحديث المقال', 'success');
-    } else {
-      const { data: created, error } = await supabase.from('blog_posts').insert(data).select().single();
-      if (error) { notify('فشل الإضافة', 'error'); return; }
-      setPosts((prev) => [created as BlogPost, ...prev]);
-      notify('تمت إضافة المقال', 'success');
+    try {
+      if (blogModal) {
+        await updateBlogPost(blogModal.id, data);
+        setPosts((prev) => prev.map((p) => (p.id === blogModal.id ? { ...p, ...data } as BlogPost : p)));
+        notify('تم تحديث المقال', 'success');
+      } else {
+        const created = await createBlogPost(data);
+        if (created) {
+          setPosts((prev) => [created as BlogPost, ...prev]);
+          notify('تمت إضافة المقال', 'success');
+        }
+      }
+    } catch (error) {
+      notify(blogModal ? 'فشل التحديث' : 'فشل الإضافة', 'error');
     }
     setBlogOpen(false);
   };
 
-  const deleteBlog = async (id: string) => {
+  const deleteBlogHandler = async (id: string) => {
     if (!confirm('حذف هذا المقال؟')) return;
-    const { error } = await supabase.from('blog_posts').delete().eq('id', id);
-    if (error) { notify('فشل الحذف', 'error'); return; }
-    setPosts((prev) => prev.filter((p) => p.id !== id));
-    notify('تم حذف المقال', 'success');
+    try {
+      await deleteBlogPost(id);
+      setPosts((prev) => prev.filter((p) => p.id !== id));
+      notify('تم حذف المقال', 'success');
+    } catch (error) {
+      notify('فشل الحذف', 'error');
+    }
   };
 
   // ---- Services ----
@@ -114,26 +137,33 @@ export function AdminPage() {
   const openSvcEdit = (s: Service) => { setSvcModal(s); setSvcOpen(true); };
 
   const saveService = async (data: Partial<Service>) => {
-    if (svcModal) {
-      const { error } = await supabase.from('services').update(data).eq('id', svcModal.id);
-      if (error) { notify('فشل التحديث', 'error'); return; }
-      setServices((prev) => prev.map((s) => (s.id === svcModal.id ? { ...s, ...data } as Service : s)));
-      notify('تم تحديث الخدمة', 'success');
-    } else {
-      const { data: created, error } = await supabase.from('services').insert(data).select().single();
-      if (error) { notify('فشل الإضافة', 'error'); return; }
-      setServices((prev) => [...prev, created as Service]);
-      notify('تمت إضافة الخدمة', 'success');
+    try {
+      if (svcModal) {
+        await updateService(svcModal.id, data);
+        setServices((prev) => prev.map((s) => (s.id === svcModal.id ? { ...s, ...data } as Service : s)));
+        notify('تم تحديث الخدمة', 'success');
+      } else {
+        const created = await createService(data);
+        if (created) {
+          setServices((prev) => [...prev, created as Service]);
+          notify('تمت إضافة الخدمة', 'success');
+        }
+      }
+    } catch (error) {
+      notify(svcModal ? 'فشل التحديث' : 'فشل الإضافة', 'error');
     }
     setSvcOpen(false);
   };
 
-  const deleteService = async (id: string) => {
+  const deleteServiceHandler = async (id: string) => {
     if (!confirm('حذف هذه الخدمة؟')) return;
-    const { error } = await supabase.from('services').delete().eq('id', id);
-    if (error) { notify('فشل الحذف', 'error'); return; }
-    setServices((prev) => prev.filter((s) => s.id !== id));
-    notify('تم حذف الخدمة', 'success');
+    try {
+      await deleteService(id);
+      setServices((prev) => prev.filter((s) => s.id !== id));
+      notify('تم حذف الخدمة', 'success');
+    } catch (error) {
+      notify('فشل الحذف', 'error');
+    }
   };
 
   const tabs = [
@@ -241,14 +271,14 @@ export function AdminPage() {
                           <div className="flex shrink-0 items-center gap-2">
                             <select
                               value={r.status}
-                              onChange={(e) => updateRequestStatus(r.id, e.target.value)}
+                              onChange={(e) => updateRequestStatusHandler(r.id, e.target.value)}
                               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200"
                             >
                               <option value="new">جديد</option>
                               <option value="in_progress">قيد التنفيذ</option>
                               <option value="resolved">تم الحل</option>
                             </select>
-                            <button onClick={() => deleteRequest(r.id)} className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-400 hover:bg-red-500/20">
+                            <button onClick={() => deleteRequestHandler(r.id)} className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-400 hover:bg-red-500/20">
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
@@ -289,7 +319,7 @@ export function AdminPage() {
                               <button onClick={() => openBlogEdit(p)} className="rounded-lg border border-slate-700 bg-slate-800 p-2 text-amber-400 hover:bg-slate-700">
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
-                              <button onClick={() => deleteBlog(p.id)} className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-400 hover:bg-red-500/20">
+                              <button onClick={() => deleteBlogHandler(p.id)} className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-400 hover:bg-red-500/20">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             </div>
@@ -332,7 +362,7 @@ export function AdminPage() {
                             <button onClick={() => openSvcEdit(s)} className="rounded-lg border border-slate-700 bg-slate-800 p-2 text-amber-400 hover:bg-slate-700">
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
-                            <button onClick={() => deleteService(s.id)} className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-400 hover:bg-red-500/20">
+                            <button onClick={() => deleteServiceHandler(s.id)} className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-400 hover:bg-red-500/20">
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>

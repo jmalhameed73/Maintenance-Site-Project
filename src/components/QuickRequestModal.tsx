@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X, Send, Loader2, AlertTriangle } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { createRequest } from '@/lib/db';
 import { useToast } from '@/components/Toast';
 
 type Props = { open: boolean; onClose: () => void };
@@ -33,7 +33,7 @@ export function QuickRequestModal({ open, onClose }: Props) {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase.from('maintenance_requests').insert({
+    const { error } = await createRequest('maintenance_requests').insert({
       type: 'emergency',
       name: form.name,
       phone: form.phone,

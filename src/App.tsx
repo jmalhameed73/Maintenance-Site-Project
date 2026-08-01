@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -13,10 +13,6 @@ import { BlogPage } from '@/pages/BlogPage';
 import { ContactPage } from '@/pages/ContactPage';
 import { AdminPage } from '@/pages/AdminPage';
 import { testConnection } from '@/lib/db';
-
-useEffect(() => {
-  testConnection();
-}, []);
 
 const routes: Record<string, () => JSX.Element> = {
   '/': HomePage,
@@ -57,6 +53,10 @@ function Routes() {
 
 export default function App() {
   const [quickOpen, setQuickOpen] = useState(false);
+
+  useEffect(() => {
+    testConnection();
+  }, []);
 
   return (
     <ToastProvider>

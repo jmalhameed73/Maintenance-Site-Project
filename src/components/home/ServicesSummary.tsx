@@ -2,23 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link } from '@/lib/router';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { supabase, type Service } from '@/lib/supabase';
+import { getServicesLimit } from '@/lib/db';
 import { Icon } from '@/components/Icon';
+import type { Service } from '@/lib/types';
 
 export function ServicesSummary() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase
-      .from('services')
-      .select('*')
-      .order('sort_order')
-      .limit(4)
-      .then(({ data }) => {
-        setServices((data as Service[]) ?? []);
+    getServicesLimit(4)
+      .then((data) => {
+        setServices(data as Service[]);
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
 
   return (
